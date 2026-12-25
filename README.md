@@ -68,7 +68,7 @@ Saídas em `output/` (`.html`, `.pdf`, `.json`). **WeasyPrint** precisa de Pango
    - `GMAIL_USER` — conta Gmail remetente
    - `GMAIL_APP_PASSWORD` — [senha de app](https://myaccount.google.com/apppasswords) (exige verificação em 2 etapas)
    - `EMAIL_RECIPIENTS` — e-mails separados por vírgula (enviados em **Bcc**)
-   - (opcional) variável `GEMINI_MODEL` (padrão `gemini-2.5-flash`)
+   - (opcional) variável `GEMINI_MODEL` (padrão `gemini-3.5-flash-lite`)
 3. Rode manualmente em **Actions → Weekly Intel Digest → Run workflow** (há opção *dry run*).
 
 > O cron do GitHub pode atrasar alguns minutos e workflows agendados são pausados após 60 dias sem atividade no repositório.

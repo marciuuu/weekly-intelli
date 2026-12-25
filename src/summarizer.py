@@ -13,7 +13,7 @@ from .collector import Item
 
 log = logging.getLogger(__name__)
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 MAX_ITEMS_TO_LLM = 120
 
 Relevance = Literal["crítica", "alta", "média", "baixa"]
