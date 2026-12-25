@@ -1,0 +1,93 @@
+# Weekly Intel Digest - fontes de coleta.
+#
+# Cada fonte tem:
+#   name             Nome exibido no digest
+#   url              Feed RSS/Atom nativo (descoberto e validado com HTTP 200 + entradas)
+#   fallback_domain  (opcional) Se o feed nativo falhar (403/404/timeout/vazio),
+#                    o coletor usa automaticamente o Google News RSS filtrado por
+#                    dominio e janela de N dias, e registra isso nos logs.
+#   force_fallback   (opcional) true = nao tenta o feed nativo (ex.: feed nativo
+#                    abandonado/desatualizado).
+#
+# Validacao feita em 2026-12-25 (script de descoberta: HTTP 200 + entradas validas).
+
+settings:
+  lookback_days: 7
+  max_items_per_source: 15
+  request_timeout_seconds: 20
+  user_agent: "Mozilla/5.0 (compatible; WeeklyIntelDigest/1.0; +https://github.com/)"
+
+categories:
+  - name: "Cibersegurança (Blue Team, SecOps & Threat Intel)"
+    enabled: true
+    sources:
+      - name: "The Hacker News"
+        url: "https://feeds.feedburner.com/TheHackersNews"
+        fallback_domain: "thehackernews.com"
+      - name: "BleepingComputer"
+        # A home retorna 403 para bots, mas o endpoint /feed/ responde 200.
+        url: "https://www.bleepingcomputer.com/feed/"
+        fallback_domain: "bleepingcomputer.com"
+      - name: "Krebs on Security"
+        url: "https://krebsonsecurity.com/feed/"
+        fallback_domain: "krebsonsecurity.com"
+      - name: "CISO Advisor"
+        url: "https://www.cisoadvisor.com.br/feed/"
+        fallback_domain: "cisoadvisor.com.br"
+      - name: "CERT.br"
+        url: "https://cert.br/rss"
+        fallback_domain: "cert.br"
+      - name: "CISA Cybersecurity Advisories"
+        # A pagina /news-events/cybersecurity-advisories nao tem feed em /feed ou /rss;
+        # o feed oficial de advisories e /cybersecurity-advisories/all.xml.
+        url: "https://www.cisa.gov/cybersecurity-advisories/all.xml"
+        fallback_domain: "cisa.gov/news-events/cybersecurity-advisories"
+      - name: "SANS Internet Storm Center"
+        url: "https://isc.sans.edu/rssfeed.xml"
+        fallback_domain: "isc.sans.edu"
+      - name: "Microsoft Security Blog"
+        url: "https://www.microsoft.com/en-us/security/blog/feed/"
+        fallback_domain: "microsoft.com/en-us/security/blog"
+      - name: "Unit 42 (Palo Alto Networks)"
+        # Feed geral do blog (nao o artigo especifico).
+        url: "https://unit42.paloaltonetworks.com/feed/"
+        fallback_domain: "unit42.paloaltonetworks.com"
+      - name: "Dragos"
+        # https://www.dragos.com/blog.rss responde 200, mas expoe so 3 itens e esta
+        # desatualizado (ultimo item em nov/2026). Usamos o Google News RSS por dominio.
+        url: "https://www.dragos.com/blog.rss"
+        fallback_domain: "dragos.com"
+        force_fallback: true
+
+  # ---------------------------------------------------------------------------
+  # Exemplos de novas categorias (descomente e ajuste). Basta adicionar um bloco
+  # com name/enabled/sources - nenhuma alteracao de codigo e necessaria.
+  # ---------------------------------------------------------------------------
+  # - name: "TI & Engenharia de Software"
+  #   enabled: true
+  #   sources:
+  #     - name: "Hacker News (Front Page)"
+  #       url: "https://hnrss.org/frontpage"
+  #     - name: "InfoQ"
+  #       url: "https://feed.infoq.com/"
+  #       fallback_domain: "infoq.com"
+  #
+  # - name: "AgroTech"
+  #   enabled: true
+  #   sources:
+  #     - name: "AgFunder News"
+  #       url: "https://agfundernews.com/feed"
+  #       fallback_domain: "agfundernews.com"
+  #
+  # - name: "Pesquisa (arXiv)"
+  #   enabled: true
+  #   sources:
+  #     - name: "arXiv cs.CR (Cryptography and Security)"
+  #       url: "https://rss.arxiv.org/rss/cs.CR"
+  #
+  # - name: "GRC (Governança, Risco & Compliance)"
+  #   enabled: true
+  #   sources:
+  #     - name: "NIST Cybersecurity Insights"
+  #       url: "https://www.nist.gov/blogs/cybersecurity-insights/rss.xml"
+  #       fallback_domain: "nist.gov"

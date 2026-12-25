@@ -1,0 +1,58 @@
+name: Weekly Intel Digest
+
+on:
+  schedule:
+    # Domingo 08:00 em Brasília (UTC-3) = 11:00 UTC. O GitHub pode atrasar alguns minutos.
+    - cron: "0 11 * * 0"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Gerar digest sem enviar e-mail"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependências do sistema (WeasyPrint)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-liberation
+
+      - name: Instalar dependências Python
+        run: pip install -r requirements.txt
+
+      - name: Gerar e enviar digest
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          EMAIL_RECIPIENTS: ${{ secrets.EMAIL_RECIPIENTS }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python -m src.main $DRY_RUN
+
+      - name: Publicar PDF/HTML como artefato
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-intel-digest
+          path: output/
+          retention-days: 30
+          if-no-files-found: ignore
