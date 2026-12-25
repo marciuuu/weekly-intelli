@@ -7,7 +7,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from .summarizer import Digest
+from .summarizer import Digest, estimate_reading_time
 
 log = logging.getLogger(__name__)
 
@@ -20,7 +20,12 @@ def render_html(digest: Digest, template_name: str = "digest.html") -> str:
         autoescape=select_autoescape(["html"]),
     )
     total = sum(len(s.items) for s in digest.sections)
-    return env.get_template(template_name).render(digest=digest, total_items=total)
+    reading_minutes = digest.reading_time_minutes or estimate_reading_time(digest)
+    return env.get_template(template_name).render(
+        digest=digest,
+        total_items=total,
+        reading_minutes=reading_minutes,
+    )
 
 
 def export_pdf(html: str, output_path: Path | str) -> Path:

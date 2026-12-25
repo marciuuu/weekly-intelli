@@ -1,6 +1,8 @@
-# Weekly Intel Digest
+# Weekly Intel Digest (v1.1)
 
-Pipeline em Python que coleta notícias e alertas de segurança via RSS dos últimos 7 dias, gera uma curadoria em **PT-BR** com **Gemini** (Structured Output via Pydantic) e entrega por e-mail (HTML + PDF anexo). Roda **de graça** no **GitHub Actions** todo domingo às **08h00 (Brasília)**.
+[![Weekly Intel Digest](https://github.com/marciuuu/weekly-intelli/actions/workflows/weekly_digest.yml/badge.svg)](https://github.com/marciuuu/weekly-intelli/actions/workflows/weekly_digest.yml)
+
+Pipeline modular em Python que coleta notícias e alertas dos últimos **7 dias** via RSS em **4 categorias**, gera uma curadoria concisa em **PT-BR** com **Gemini** (`gemini-3.5-flash-lite` + Structured Output via Pydantic) e entrega por e-mail (**HTML + PDF paginado**) em **Bcc**. Roda **de graça** no **GitHub Actions** todo domingo às **08h00 (Brasília)**.
 
 ```mermaid
 flowchart LR
@@ -12,39 +14,47 @@ flowchart LR
   C -.-> G[(Publishers: Notion futuro)]
 ```
 
+## Novidades da v1.1
+
+- **4 categorias ativas (25 fontes validadas):** Cibersegurança, Inteligência Artificial, Mercado de TI & Engenharia de Software e AgroTech & Indústria.
+- **Teto rígido de 3 a 4 destaques por categoria** (~14 a 16 itens no total) para evitar fadiga de leitura.
+- **Badges contextuais por categoria:** severidade (`Crítica`, `Alta`, `Média`) para Cibersegurança; `Lançamento`, `Arquitetura`, `Pesquisa`, `Ferramenta` para IA e TI; `Macro`, `Mercado`, `Regulação`, `Tendência` para AgroTech.
+- **Bloco fixo de aprofundamento ("1 tema da semana para aprofundar — Inglês ou Lab")** + **Mini-glossário da semana (1 a 2 termos)**.
+- **Tempo estimado de leitura** no cabeçalho (`~X min de leitura`), **link clicável explícito** (`Ler fonte original →`) no rodapé de cada card, **quebra de página corrigida no PDF** e **linha discreta de saúde dos feeds** no rodapé.
+- **Keepalive mensal** (`.github/workflows/keepalive.yml`) para impedir a pausa automática de 60 dias do GitHub Actions sem sujar o histórico de commits.
+
+## Preview
+
+> Para exibir as capturas abaixo no repositório, salve os prints em `docs/assets/` com os nomes `email-preview.png` e `pdf-preview.png`.
+
+| E-mail no Gmail | PDF paginado (WeasyPrint) |
+| :---: | :---: |
+| ![Preview do E-mail no Gmail](docs/assets/email-preview.png) | ![Preview do PDF gerado](docs/assets/pdf-preview.png) |
+
 ## Estrutura
 
 | Caminho | Função |
 |---|---|
-| `config/sources.yaml` | Categorias e fontes (feeds validados) |
-| `src/collector.py` | Coleta, filtro de 7 dias, dedupe, fallback Google News |
-| `src/summarizer.py` | Modelos Pydantic + chamada ao Gemini |
-| `src/pdf_exporter.py` | Render Jinja2 → HTML e PDF (WeasyPrint) |
-| `src/mailer.py` | Gmail SMTP, destinatários em Bcc |
+| `config/sources.yaml` | 4 categorias e 25 fontes (feeds validados) |
+| `src/collector.py` | Coleta paralela, filtro de 7 dias, dedupe, fallback Google News e saúde dos feeds |
+| `src/summarizer.py` | Schema Pydantic, badges contextuais, tempo de leitura e chamada ao Gemini |
+| `src/pdf_exporter.py` | Render Jinja2 → HTML e PDF paginado (WeasyPrint) |
+| `src/mailer.py` | Gmail SMTP com destinatários em Bcc |
 | `src/main.py` | Orquestração + ponto de extensão `PUBLISHERS` |
-| `.github/workflows/weekly_digest.yml` | Agendamento (cron `0 11 * * 0` UTC = 08h BRT) |
+| `templates/digest.html` | Layout responsivo para e-mail e impressão/PDF |
+| `.github/workflows/weekly_digest.yml` | Agendamento semanal (`0 11 * * 0` UTC = domingo 08h BRT) |
+| `.github/workflows/keepalive.yml` | Reabilitação mensal via API do GitHub (anti-pausa de 60 dias) |
 
-## Fontes e descoberta de feeds
+## Categorias e Fontes Validadas
 
-Todas as 10 fontes foram testadas (HTTP 200 + entradas válidas) em 25/12/2026:
+Todas as 25 fontes foram testadas via HTTP/Python (25/12/2026). Fontes sem RSS nativo ou com feed descontinuado usam automaticamente **Google News RSS** (`when:7d`), com fallback automático para todas as demais em caso de 403/404/timeout:
 
-| Fonte | Feed usado | Observação |
-|---|---|---|
-| The Hacker News | `feeds.feedburner.com/TheHackersNews` | nativo |
-| BleepingComputer | `bleepingcomputer.com/feed/` | home dá 403 para bots; `/feed/` responde 200 |
-| Krebs on Security | `krebsonsecurity.com/feed/` | nativo |
-| CISO Advisor | `cisoadvisor.com.br/feed/` | nativo |
-| CERT.br | `cert.br/rss` | nativo (publica pouco) |
-| CISA Advisories | `cisa.gov/cybersecurity-advisories/all.xml` | a URL da página não tem `/feed`; este é o feed oficial |
-| SANS ISC | `isc.sans.edu/rssfeed.xml` | nativo |
-| Microsoft Security Blog | `microsoft.com/en-us/security/blog/feed/` | nativo |
-| Unit 42 | `unit42.paloaltonetworks.com/feed/` | feed geral do blog |
-| Dragos | Google News RSS `site:dragos.com when:7d` | `blog.rss` existe, mas só expõe 3 itens desatualizados → `force_fallback: true` |
-
-**Fallback automático:** se um feed nativo falhar (403/404/timeout/sem entradas), o coletor usa
-`https://news.google.com/rss/search?q=site:<dominio>+when:7d` e registra um `WARNING` no log. Feeds com erro nunca interrompem a execução.
-
-Para adicionar categorias (TI/Engenharia, AgroTech, arXiv, GRC), veja os exemplos comentados em `config/sources.yaml`.
+| Categoria | Fontes |
+|---|---|
+| **Cibersegurança (Blue Team, SecOps & Threat Intel)** | The Hacker News, BleepingComputer, Krebs on Security, CISO Advisor, CERT.br, CISA Advisories, SANS ISC, Microsoft Security Blog, Unit 42, Dragos *(Google News)* |
+| **Inteligência Artificial (IA & Pesquisa Aplicada)** | arXiv `cs.AI`, MIT Technology Review AI, OpenAI News, Google AI Blog, Hugging Face Blog, Anthropic News *(Google News)* |
+| **Mercado de TI & Engenharia de Software** | Hacker News Frontpage, InfoQ, TabNews, TLDR Tech |
+| **AgroTech & Indústria** | AgFunderNews, Future Farming, Canal Rural, Embrapa *(Google News PT-BR)*, NovaCana |
 
 ## Uso local
 
@@ -70,8 +80,6 @@ Saídas em `output/` (`.html`, `.pdf`, `.json`). **WeasyPrint** precisa de Pango
    - `EMAIL_RECIPIENTS` — e-mails separados por vírgula (enviados em **Bcc**)
    - (opcional) variável `GEMINI_MODEL` (padrão `gemini-3.5-flash-lite`)
 3. Rode manualmente em **Actions → Weekly Intel Digest → Run workflow** (há opção *dry run*).
-
-> O cron do GitHub pode atrasar alguns minutos e workflows agendados são pausados após 60 dias sem atividade no repositório.
 
 ## Estendendo para o Notion
 

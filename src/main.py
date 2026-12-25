@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 import os
 import sys
@@ -86,12 +85,17 @@ def main(argv: list[str] | None = None) -> int:
     if not result.items:
         log.error("Nenhum item coletado nos últimos %d dias; abortando.", settings.lookback_days)
         return 1
+    feed_health = result.health_summary()
 
     # 2. Curadoria
     if args.no_llm:
-        digest = summarizer.build_offline_digest(result.items, period_start, period_end, generated_at)
+        digest = summarizer.build_offline_digest(
+            result.items, period_start, period_end, generated_at, feed_health=feed_health
+        )
     else:
-        digest = summarizer.summarize(result.items, period_start, period_end, generated_at)
+        digest = summarizer.summarize(
+            result.items, period_start, period_end, generated_at, feed_health=feed_health
+        )
 
     # 3. HTML + PDF
     out = Path(args.output_dir)

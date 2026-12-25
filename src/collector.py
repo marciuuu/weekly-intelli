@@ -27,9 +27,9 @@ _WS_RE = re.compile(r"\s+")
 @dataclass
 class Settings:
     lookback_days: int = 7
-    max_items_per_source: int = 15
+    max_items_per_source: int = 10
     request_timeout_seconds: int = 20
-    user_agent: str = "Mozilla/5.0 (compatible; WeeklyIntelDigest/1.0)"
+    user_agent: str = "Mozilla/5.0 (compatible; WeeklyIntelDigest/1.1)"
 
 
 @dataclass
@@ -58,6 +58,28 @@ class CollectionResult:
     # nome da fonte -> "native" | "google_news" | "failed"
     status: dict[str, str] = field(default_factory=dict)
 
+    @property
+    def total_sources(self) -> int:
+        return len(self.status)
+
+    @property
+    def failed_sources(self) -> list[str]:
+        return [name for name, st in self.status.items() if st == "failed"]
+
+    @property
+    def active_sources(self) -> int:
+        return self.total_sources - len(self.failed_sources)
+
+    def health_summary(self) -> str:
+        """Resumo discreto de saúde dos feeds para exibição no rodapé."""
+        if not self.status:
+            return ""
+        base = f"Coleta: {self.active_sources}/{self.total_sources} fontes ativas"
+        if self.failed_sources:
+            label = "indisponível" if len(self.failed_sources) == 1 else "indisponíveis"
+            return f"{base} ({label}: {', '.join(self.failed_sources)})"
+        return base
+
 
 def load_config(path: Path | str = DEFAULT_CONFIG) -> tuple[Settings, list[Source]]:
     with open(path, encoding="utf-8") as fh:
@@ -82,6 +104,8 @@ def load_config(path: Path | str = DEFAULT_CONFIG) -> tuple[Settings, list[Sourc
 
 def google_news_url(domain: str, days: int) -> str:
     q = quote_plus(f"site:{domain} when:{days}d")
+    if domain.endswith(".br") or ".com.br" in domain:
+        return f"https://news.google.com/rss/search?q={q}&hl=pt-BR&gl=BR&ceid=BR:pt-419"
     return f"https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en"
 
 
@@ -99,7 +123,10 @@ def _entry_date(entry) -> datetime | None:
 
 
 def _fetch_feed(url: str, settings: Settings):
-    headers = {"User-Agent": settings.user_agent, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*"}
+    headers = {
+        "User-Agent": settings.user_agent,
+        "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
+    }
     for attempt in range(2):
         resp = requests.get(url, headers=headers, timeout=settings.request_timeout_seconds)
         if resp.status_code in (429, 503) and attempt == 0:
@@ -140,7 +167,7 @@ def collect_source(source: Source, settings: Settings, now: datetime) -> tuple[l
     if source.fallback_domain:
         gnews = ("google_news", google_news_url(source.fallback_domain, settings.lookback_days), True)
         if source.force_fallback:
-            log.info("[%s] feed nativo desatualizado (force_fallback) -> Google News primeiro", source.name)
+            log.info("[%s] feed nativo ignorado (force_fallback) -> Google News primeiro", source.name)
             attempts = [gnews, native]  # nativo vira último recurso
         else:
             attempts = [native, gnews]
@@ -179,6 +206,5 @@ def collect(config_path: Path | str = DEFAULT_CONFIG, now: datetime | None = Non
             seen.add(key)
             result.items.append(item)
     result.items.sort(key=lambda i: i.published, reverse=True)
-    log.info("Coleta finalizada: %d itens de %d fontes (%d com falha)",
-             len(result.items), len(sources), sum(1 for s in result.status.values() if s == "failed"))
+    log.info("Coleta finalizada: %d itens — %s", len(result.items), result.health_summary())
     return result

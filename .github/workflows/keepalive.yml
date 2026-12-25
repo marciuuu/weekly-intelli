@@ -1,0 +1,28 @@
+name: Keepalive (Anti-Pausa 60 Dias)
+
+# O GitHub Actions pausa workflows agendados (cron) apos 60 dias sem commits no
+# repositorio. Este workflow roda no dia 1 de cada mes e reabilita o
+# `weekly_digest.yml` diretamente via GitHub API, sem criar commits falsos.
+
+on:
+  schedule:
+    - cron: "0 9 1 * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Manter weekly_digest.yml ativo via GitHub API
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api \
+            --method PUT \
+            -H "Accept: application/vnd.github+json" \
+            "/repos/${{ github.repository }}/actions/workflows/weekly_digest.yml/enable"
+          echo "Workflow weekly_digest.yml verificado/habilitado com sucesso."

@@ -4,7 +4,8 @@ from unittest.mock import patch
 import feedparser
 
 from src import collector, mailer, pdf_exporter, summarizer
-from src.collector import Item, Source, Settings
+from src.collector import CollectionResult, Item, Settings, Source
+from src.summarizer import DeepDive, Digest, DigestItem, DigestSection, GlossaryEntry
 
 NOW = datetime(2026, 12, 25, 12, tzinfo=timezone.utc)
 
@@ -56,7 +57,7 @@ def test_failed_source_does_not_raise():
         assert collector.collect_source(src, Settings(), NOW) == ([], "failed")
 
 
-def test_force_fallback_skips_native():
+def test_force_fallback_skips_native_first():
     src = Source("S", "C", "https://native/feed", "example.com", force_fallback=True)
     urls = []
 
@@ -69,26 +70,93 @@ def test_force_fallback_skips_native():
     assert len(urls) == 1 and "news.google.com" in urls[0]
 
 
-def test_sources_yaml_loads_10_sources():
+def test_sources_yaml_loads_4_categories_and_valid_urls():
     _, sources = collector.load_config()
-    assert len(sources) == 10 and all(s.url.startswith("https://") for s in sources)
+    categories = {s.category for s in sources}
+    assert len(categories) == 4
+    assert len(sources) == 25
+    assert all(s.url.startswith("https://") for s in sources)
 
 
-def test_sanitize_drops_invented_urls():
-    items = [Item("a", "https://real/1", "Real", "Cat", NOW)]
-    good = summarizer.DigestItem(title="a", source="x", url="https://real/1", summary="s", why_it_matters="w", relevance="alta")
-    bad = good.model_copy(update={"url": "https://fake"})
-    d = summarizer._LLMDigest(headline="h", executive_summary="e", key_takeaways=[],
-                              sections=[summarizer.DigestSection(category="Cat", items=[good, bad])])
+def test_collection_health_summary():
+    ok = CollectionResult(status={"A": "native", "B": "google_news"})
+    assert ok.health_summary() == "Coleta: 2/2 fontes ativas"
+    partial = CollectionResult(status={"A": "native", "Dragos": "failed"})
+    assert partial.health_summary() == "Coleta: 1/2 fontes ativas (indisponível: Dragos)"
+    multi = CollectionResult(status={"A": "native", "Dragos": "failed", "X": "failed"})
+    assert multi.health_summary() == "Coleta: 1/3 fontes ativas (indisponíveis: Dragos, X)"
+
+
+def test_contextual_badges_per_category():
+    assert summarizer.resolve_badge("Cibersegurança (Blue Team)", "Crítica") == ("Crítica", "alert-red")
+    assert summarizer.resolve_badge("Cibersegurança (Blue Team)", "Alta") == ("Alta", "alert-orange")
+    assert summarizer.resolve_badge("Cibersegurança (Blue Team)", "desconhecido") == ("Média", "alert-yellow")
+    assert summarizer.resolve_badge("Inteligência Artificial (IA)", "Pesquisa") == ("Pesquisa", "tech-indigo")
+    assert summarizer.resolve_badge("Mercado de TI & Engenharia", "Lançamento") == ("Lançamento", "tech-blue")
+    assert summarizer.resolve_badge("AgroTech & Indústria", "Regulação") == ("Regulação", "agro-emerald")
+    assert summarizer.resolve_badge("AgroTech & Indústria", "Mercado") == ("Mercado", "agro-green")
+
+
+def test_sanitize_drops_invented_urls_caps_items_and_normalizes_badges():
+    items = [Item(f"t{i}", f"https://real/{i}", "Real", "AgroTech & Indústria", NOW) for i in range(6)]
+    valid_items = [
+        DigestItem(
+            title=f"t{i}", source="x", url=f"https://real/{i}", summary="s",
+            why_it_matters="w", badge_label="Mercado", badge_style="alert-red",
+        )
+        for i in range(6)
+    ]
+    fake_item = valid_items[0].model_copy(update={"url": "https://fake"})
+    d = summarizer._LLMDigest(
+        headline="h",
+        executive_summary="e",
+        key_takeaways=["k"],
+        sections=[DigestSection(category="AgroTech & Indústria", items=[fake_item, *valid_items])],
+        deep_dive=DeepDive(topic="T", context="C", action_plan="P"),
+        glossary=[GlossaryEntry(term="KEV", definition="Catalogo CISA")],
+    )
     d = summarizer._sanitize(d, items)
-    assert len(d.sections[0].items) == 1 and d.sections[0].items[0].source == "Real"
+    assert len(d.sections[0].items) == summarizer.MAX_ITEMS_PER_CATEGORY == 4
+    assert d.sections[0].items[0].source == "Real"
+    assert d.sections[0].items[0].badge_style == "agro-green"
+
+
+def test_estimate_reading_time():
+    words_400 = " ".join(["palavra"] * 400)
+    digest = Digest(
+        headline="h",
+        executive_summary=words_400,
+        key_takeaways=[],
+        sections=[],
+        deep_dive=DeepDive(topic="t", context="c", action_plan="p"),
+        glossary=[GlossaryEntry(term="KEV", definition="d")],
+    )
+    assert summarizer.estimate_reading_time(digest) == 2
+    short = digest.model_copy(update={"executive_summary": "curto"})
+    assert summarizer.estimate_reading_time(short) == 1
+
+
+def test_default_model_preserved():
+    assert summarizer.DEFAULT_MODEL == "gemini-3.5-flash-lite"
 
 
 def test_html_render_and_pdf(tmp_path):
-    items = [Item("Título <b>", "https://real/1", "Real", "Cat", NOW, "resumo")]
-    digest = summarizer.build_offline_digest(items, "18/12/2026", "25/12/2026", "agora")
+    items = [
+        Item("Título <b>", "https://real/1", "Real", "Cibersegurança (Blue Team, SecOps & Threat Intel)", NOW, "resumo"),
+        Item("Novo modelo", "https://real/2", "HF", "Inteligência Artificial (IA & Pesquisa Aplicada)", NOW, "detalhes"),
+    ]
+    digest = summarizer.build_offline_digest(
+        items, "18/12/2026", "25/12/2026", "agora",
+        feed_health="Coleta: 24/25 fontes ativas (indisponível: Dragos)",
+    )
     html = pdf_exporter.render_html(digest)
-    assert "Título &lt;b&gt;" in html and "https://real/1" in html
+    assert "Título &lt;b&gt;" in html
+    assert "min de leitura" in html
+    assert 'href="https://real/1">Ler fonte original' in html
+    assert "1 tema da semana para aprofundar (Inglês ou Lab)" in html
+    assert "Mini-glossário da semana" in html
+    assert "Coleta: 24/25 fontes ativas (indisponível: Dragos)" in html
+    assert "badge-alert-yellow" in html and "badge-tech-blue" in html
     pdf = pdf_exporter.export_pdf(html, tmp_path / "d.pdf")
     assert pdf.read_bytes().startswith(b"%PDF")
 
@@ -107,7 +175,6 @@ def test_mail_bcc_not_in_headers_and_has_pdf(tmp_path):
         def __exit__(self, *a): pass
         def login(self, u, p): pass
         def send_message(self, m, from_addr, to_addrs):
-            sent["bcc_header_removed"] = True
             sent["to"] = to_addrs
 
     with patch.object(smtplib, "SMTP_SSL", FakeSMTP):

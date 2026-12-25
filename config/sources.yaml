@@ -1,4 +1,4 @@
-# Weekly Intel Digest - fontes de coleta.
+# Weekly Intel Digest (v1.1) - fontes de coleta.
 #
 # Cada fonte tem:
 #   name             Nome exibido no digest
@@ -6,16 +6,16 @@
 #   fallback_domain  (opcional) Se o feed nativo falhar (403/404/timeout/vazio),
 #                    o coletor usa automaticamente o Google News RSS filtrado por
 #                    dominio e janela de N dias, e registra isso nos logs.
-#   force_fallback   (opcional) true = nao tenta o feed nativo (ex.: feed nativo
-#                    abandonado/desatualizado).
+#   force_fallback   (opcional) true = usa o Google News RSS como fonte principal
+#                    (ex.: site sem RSS nativo ou feed abandonado/desatualizado).
 #
 # Validacao feita em 2026-12-25 (script de descoberta: HTTP 200 + entradas validas).
 
 settings:
   lookback_days: 7
-  max_items_per_source: 15
+  max_items_per_source: 10
   request_timeout_seconds: 20
-  user_agent: "Mozilla/5.0 (compatible; WeeklyIntelDigest/1.0; +https://github.com/)"
+  user_agent: "Mozilla/5.0 (compatible; WeeklyIntelDigest/1.1; +https://github.com/marciuuu/weekly-intelli)"
 
 categories:
   - name: "Cibersegurança (Blue Team, SecOps & Threat Intel)"
@@ -38,8 +38,7 @@ categories:
         url: "https://cert.br/rss"
         fallback_domain: "cert.br"
       - name: "CISA Cybersecurity Advisories"
-        # A pagina /news-events/cybersecurity-advisories nao tem feed em /feed ou /rss;
-        # o feed oficial de advisories e /cybersecurity-advisories/all.xml.
+        # Feed oficial de advisories da CISA.
         url: "https://www.cisa.gov/cybersecurity-advisories/all.xml"
         fallback_domain: "cisa.gov/news-events/cybersecurity-advisories"
       - name: "SANS Internet Storm Center"
@@ -49,45 +48,74 @@ categories:
         url: "https://www.microsoft.com/en-us/security/blog/feed/"
         fallback_domain: "microsoft.com/en-us/security/blog"
       - name: "Unit 42 (Palo Alto Networks)"
-        # Feed geral do blog (nao o artigo especifico).
+        # Feed geral do blog Unit 42.
         url: "https://unit42.paloaltonetworks.com/feed/"
         fallback_domain: "unit42.paloaltonetworks.com"
       - name: "Dragos"
-        # https://www.dragos.com/blog.rss responde 200, mas expoe so 3 itens e esta
-        # desatualizado (ultimo item em nov/2026). Usamos o Google News RSS por dominio.
+        # blog.rss responde 200, mas expoe apenas 3 itens desatualizados -> Google News RSS.
         url: "https://www.dragos.com/blog.rss"
         fallback_domain: "dragos.com"
         force_fallback: true
 
-  # ---------------------------------------------------------------------------
-  # Exemplos de novas categorias (descomente e ajuste). Basta adicionar um bloco
-  # com name/enabled/sources - nenhuma alteracao de codigo e necessaria.
-  # ---------------------------------------------------------------------------
-  # - name: "TI & Engenharia de Software"
-  #   enabled: true
-  #   sources:
-  #     - name: "Hacker News (Front Page)"
-  #       url: "https://hnrss.org/frontpage"
-  #     - name: "InfoQ"
-  #       url: "https://feed.infoq.com/"
-  #       fallback_domain: "infoq.com"
-  #
-  # - name: "AgroTech"
-  #   enabled: true
-  #   sources:
-  #     - name: "AgFunder News"
-  #       url: "https://agfundernews.com/feed"
-  #       fallback_domain: "agfundernews.com"
-  #
-  # - name: "Pesquisa (arXiv)"
-  #   enabled: true
-  #   sources:
-  #     - name: "arXiv cs.CR (Cryptography and Security)"
-  #       url: "https://rss.arxiv.org/rss/cs.CR"
-  #
-  # - name: "GRC (Governança, Risco & Compliance)"
-  #   enabled: true
-  #   sources:
-  #     - name: "NIST Cybersecurity Insights"
-  #       url: "https://www.nist.gov/blogs/cybersecurity-insights/rss.xml"
-  #       fallback_domain: "nist.gov"
+  - name: "Inteligência Artificial (IA & Pesquisa Aplicada)"
+    enabled: true
+    sources:
+      - name: "arXiv cs.AI"
+        url: "https://rss.arxiv.org/rss/cs.AI"
+        fallback_domain: "arxiv.org"
+      - name: "MIT Technology Review AI"
+        url: "https://www.technologyreview.com/topic/artificial-intelligence/feed"
+        fallback_domain: "technologyreview.com"
+      - name: "OpenAI News"
+        url: "https://openai.com/news/rss.xml"
+        fallback_domain: "openai.com/index"
+      - name: "Google AI Blog"
+        url: "https://blog.google/technology/ai/rss/"
+        fallback_domain: "blog.google/technology/ai"
+      - name: "Hugging Face Blog"
+        url: "https://huggingface.co/blog/feed.xml"
+        fallback_domain: "huggingface.co/blog"
+      - name: "Anthropic News"
+        # Sem RSS nativo (404 em /news/rss.xml) -> Google News RSS.
+        url: "https://www.anthropic.com/news/rss.xml"
+        fallback_domain: "anthropic.com/news"
+        force_fallback: true
+
+  - name: "Mercado de TI & Engenharia de Software"
+    enabled: true
+    sources:
+      - name: "Hacker News Frontpage"
+        url: "https://hnrss.org/frontpage"
+        fallback_domain: "news.ycombinator.com"
+      - name: "InfoQ"
+        url: "https://feed.infoq.com/"
+        fallback_domain: "infoq.com"
+      - name: "TabNews"
+        url: "https://www.tabnews.com.br/recentes/rss"
+        fallback_domain: "tabnews.com.br"
+      - name: "TLDR Tech"
+        url: "https://tldr.tech/api/rss/tech"
+        fallback_domain: "tldr.tech"
+
+  - name: "AgroTech & Indústria"
+    enabled: true
+    sources:
+      - name: "AgFunderNews"
+        url: "https://agfundernews.com/feed"
+        fallback_domain: "agfundernews.com"
+      - name: "Future Farming"
+        url: "https://www.futurefarming.com/feed/"
+        fallback_domain: "futurefarming.com"
+      - name: "Canal Rural"
+        # AgEvolution (agevolution.canalrural.com.br/feed/) foi descontinuado em 2022;
+        # o feed principal do Canal Rural permanece ativo.
+        url: "https://www.canalrural.com.br/feed/"
+        fallback_domain: "canalrural.com.br"
+      - name: "Embrapa"
+        # Portal nao expoe RSS nativo valido -> Google News RSS (pt-BR).
+        url: "https://www.embrapa.br/agricultura-digital"
+        fallback_domain: "embrapa.br"
+        force_fallback: true
+      - name: "NovaCana"
+        url: "https://www.novacana.com/rss"
+        fallback_domain: "novacana.com"

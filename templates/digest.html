@@ -12,19 +12,40 @@
   .brand { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #0f4c81; font-weight: 700; }
   h1 { font-size: 24px; margin: 6px 0 4px; color: #111827; }
   .meta { font-size: 12px; color: #6b7280; }
-  h2 { font-size: 17px; color: #0f4c81; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; margin: 28px 0 12px; }
-  .summary { background: #eef4fb; border-left: 4px solid #0f4c81; padding: 12px 16px; margin: 0 0 16px; }
+  h2 { font-size: 17px; color: #0f4c81; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; margin: 26px 0 12px; break-after: avoid; page-break-after: avoid; }
+  .summary { background: #eef4fb; border-left: 4px solid #0f4c81; padding: 12px 16px; margin: 0 0 18px; break-inside: avoid; page-break-inside: avoid; }
   ul.takeaways { margin: 8px 0 0 0; padding-left: 20px; }
   ul.takeaways li { margin-bottom: 4px; }
-  .item { border: 1px solid #e5e7eb; border-radius: 6px; padding: 12px 14px; margin-bottom: 12px; page-break-inside: avoid; break-inside: avoid; }
+  .item { border: 1px solid #e5e7eb; border-radius: 6px; padding: 12px 14px; margin-bottom: 12px; break-inside: avoid; page-break-inside: avoid; }
   .item h3 { font-size: 15px; margin: 0 0 4px; }
   .item h3 a { color: #111827; text-decoration: none; }
   .src { font-size: 11px; color: #6b7280; margin-bottom: 6px; }
   .why { font-size: 13px; color: #374151; margin-top: 6px; }
+  .card-footer { margin-top: 8px; padding-top: 6px; border-top: 1px dashed #e5e7eb; font-size: 12px; }
+  .read-more { color: #0f4c81; font-weight: 600; text-decoration: none; }
   .badge { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 1px 7px; border-radius: 9px; color: #fff; margin-right: 6px; }
-  .r-crítica { background: #b91c1c; } .r-alta { background: #ea580c; } .r-média { background: #ca8a04; } .r-baixa { background: #6b7280; }
+  /* Cibersegurança */
+  .badge-alert-red { background: #b91c1c; }
+  .badge-alert-orange { background: #ea580c; }
+  .badge-alert-yellow { background: #ca8a04; }
+  /* IA & TI/Engenharia */
+  .badge-tech-blue { background: #2563eb; }
+  .badge-tech-indigo { background: #4f46e5; }
+  /* AgroTech */
+  .badge-agro-green { background: #15803d; }
+  .badge-agro-emerald { background: #059669; }
   .tag { display: inline-block; font-size: 10px; background: #e5e7eb; color: #374151; padding: 1px 6px; border-radius: 3px; margin-right: 3px; }
-  .footer { margin-top: 26px; padding-top: 10px; border-top: 1px solid #e5e7eb; font-size: 11px; color: #9ca3af; text-align: center; }
+  .deep-dive { background: #f5f3ff; border-left: 4px solid #4f46e5; border-radius: 0 6px 6px 0; padding: 14px 16px; margin-top: 24px; break-inside: avoid; page-break-inside: avoid; }
+  .deep-dive h2 { margin: 0 0 8px; padding: 0; border: none; font-size: 15px; color: #3730a3; }
+  .deep-dive .topic { font-size: 15px; font-weight: 700; color: #111827; margin-bottom: 6px; }
+  .deep-dive .plan { margin-top: 6px; font-size: 13px; color: #1f2937; }
+  .glossary { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; padding: 12px 16px; margin-top: 16px; break-inside: avoid; page-break-inside: avoid; }
+  .glossary h2 { margin: 0 0 8px; padding: 0; border: none; font-size: 14px; color: #374151; }
+  .glossary dl { margin: 0; }
+  .glossary dt { font-weight: 700; color: #111827; font-size: 13px; margin-top: 6px; }
+  .glossary dd { margin: 2px 0 0 0; font-size: 12.5px; color: #4b5563; }
+  .footer { margin-top: 24px; padding-top: 10px; border-top: 1px solid #e5e7eb; font-size: 11px; color: #9ca3af; text-align: center; }
+  .feed-health { margin-top: 4px; font-size: 10.5px; color: #9ca3af; }
   @media print { body { background: #fff; } .wrap { padding: 0; max-width: none; } }
 </style>
 </head>
@@ -33,7 +54,7 @@
   <div class="header">
     <div class="brand">Weekly Intel Digest</div>
     <h1>{{ digest.headline }}</h1>
-    <div class="meta">Período: {{ digest.period_start }} a {{ digest.period_end }} · {{ total_items }} itens curados · Gerado em {{ digest.generated_at }}</div>
+    <div class="meta">Período: {{ digest.period_start }} a {{ digest.period_end }} · {{ total_items }} itens curados · ~{{ reading_minutes }} min de leitura · Gerado em {{ digest.generated_at }}</div>
   </div>
 
   <div class="summary">
@@ -51,16 +72,37 @@
   {% for item in section.items %}
   <div class="item">
     <h3><a href="{{ item.url }}">{{ item.title }}</a></h3>
-    <div class="src"><span class="badge r-{{ item.relevance }}">{{ item.relevance }}</span>{{ item.source }}</div>
+    <div class="src"><span class="badge badge-{{ item.badge_style }}">{{ item.badge_label }}</span>{{ item.source }}</div>
     <div>{{ item.summary }}</div>
     {% if item.why_it_matters %}<div class="why"><strong>Por que importa:</strong> {{ item.why_it_matters }}</div>{% endif %}
     {% if item.tags %}<div style="margin-top:6px">{% for tag in item.tags %}<span class="tag">{{ tag }}</span>{% endfor %}</div>{% endif %}
+    <div class="card-footer"><a class="read-more" href="{{ item.url }}">Ler fonte original &rarr;</a></div>
   </div>
   {% endfor %}
   {% endfor %}
 
+  <div class="deep-dive">
+    <h2>1 tema da semana para aprofundar (Inglês ou Lab)</h2>
+    <div class="topic">{{ digest.deep_dive.topic }}</div>
+    <div>{{ digest.deep_dive.context }}</div>
+    <div class="plan"><strong>Plano prático:</strong> {{ digest.deep_dive.action_plan }}</div>
+  </div>
+
+  {% if digest.glossary %}
+  <div class="glossary">
+    <h2>Mini-glossário da semana</h2>
+    <dl>
+      {% for entry in digest.glossary %}
+      <dt>{{ entry.term }}</dt>
+      <dd>{{ entry.definition }}</dd>
+      {% endfor %}
+    </dl>
+  </div>
+  {% endif %}
+
   <div class="footer">
-    Curadoria gerada por IA ({{ digest.model }}) a partir de feeds RSS públicos. Verifique as fontes originais antes de agir.
+    <div>Curadoria gerada por IA ({{ digest.model }}) a partir de feeds RSS públicos. Verifique as fontes originais antes de agir.</div>
+    {% if digest.feed_health %}<div class="feed-health">{{ digest.feed_health }}</div>{% endif %}
   </div>
 </div>
 </body>
